@@ -410,7 +410,7 @@ function officersView() {
   ${(() => {
     /* 한 사람 직책은 칸으로, 여러 명인 직책(운영위원 등)은 이름 목록으로 */
     const roles = [...new Set(O.cur.map(o => o.role))], one = roles.filter(r => O.cur.filter(o => o.role === r).length === 1), many = roles.filter(r => !one.includes(r));
-    return (one.length ? `<h3>현 집행부</h3><div class="mini">${O.cur.filter(o => one.includes(o.role)).map(o => `<div${pa(o.name)}><span>${esc(o.role)}</span><b>${esc(o.name)}</b><span>${esc(o.dept)}${term(o) ? ' · ' + esc(term(o)) : ''}</span></div>`).join('')}</div>` : '')
+    return (one.length ? `<h3>${esc(O.curTitle || '현 집행부')}</h3><div class="mini">${O.cur.filter(o => one.includes(o.role)).map(o => `<div${pa(o.name)}><span>${esc(o.role)}</span><b>${esc(o.name)}</b><span>${esc(o.dept)}${term(o) ? ' · ' + esc(term(o)) : ''}</span></div>`).join('')}</div>` : '')
       + many.map(r => { const l = O.cur.filter(o => o.role === r); return `<h3>${esc(r)} <span class="muted sm">${l.length}명</span></h3><div class="ppl">${l.map(o => known(o.name) ? `<button data-person="${esc(o.name)}">${esc(o.name)}</button>` : `<button disabled>${esc(o.name)}</button>`).join('')}</div>`; }).join('');
   })()}
   ${(O.hist || (O.past ? [{ title: '역대 회장', list: O.past }] : [])).map(sec => `<h3>${esc(sec.title)}</h3><table><thead><tr><th>대</th><th>성명</th><th>학과</th><th class="n">임기</th></tr></thead><tbody>${sec.list.map(o => `<tr${pa(o.name)}><td>${esc(o.gen)}</td><td><b>${esc(o.name)}</b>${o.from && o.from <= nowY && (o.to || o.from) >= nowY ? ' <span class="tag 정기">현</span>' : ''}</td><td>${esc(o.dept)}</td><td class="n">${esc(term(o))}</td></tr>`).join('')}</tbody></table>`).join('')}`;
