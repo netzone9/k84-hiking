@@ -612,12 +612,11 @@ function mountains() {
 }
 
 function awards() {
-  const allY = [...new Set(D.awards.map(a => a.yr))].sort((a, b) => b - a);
-  const none = st.yr !== 'all' && !allY.includes(+st.yr);
-  const ys = allY.filter(y => none || st.yr === 'all' || y === +st.yr);
+  /* 명예전당은 위에서 고른 연도와 상관없이 전체 수상 이력을 최근 순으로 */
+  const ys = [...new Set(D.awards.map(a => a.yr))].sort((a, b) => b - a);
   const body = ys.map(y => { const g = new Map(); for (const a of D.awards.filter(a => a.yr === y)) { const k = a.cat + (a.gr && a.gr !== '확정' ? ' · ' + a.gr : ''); (g.get(k) || g.set(k, []).get(k)).push(a); }
     return `<h3>${y}년</h3><table><tbody>${[...g].map(([k, list]) => `<tr><td style="width:34%">${esc(k)}</td><td><div class="ppl" style="margin:0">${list.map(a => `<button data-person="${esc(a.p)}">${esc(a.p)}${a.n ? ` <span class="muted sm">${a.n}회</span>` : ''}</button>`).join('')}</div>${list.filter(a => a.note).map(a => `<div class="sm muted">${esc(a.p)}: ${esc(a.note)}</div>`).join('')}</td></tr>`).join('')}</tbody></table>`; }).join('');
-  return `<h2>${st.yr === 'all' || none ? '명예전당' : '명예전당 · ' + esc(st.yr) + '년'}</h2>${none ? `<p class="lead">${esc(st.yr)}년 수상자는 미정이에요. 지난 수상 이력을 보여드려요.</p>` : ''}${st.yr === 'all' && D.years[0] && !allY.includes(D.years[0]) ? `<h3>${D.years[0]}년</h3><p class="muted">미정</p>` : ''}${body}`;
+  return `<h2>명예전당</h2>${body || '<p class="muted">수상 기록이 아직 없어요.</p>'}`;
 }
 
 /* ---------- 상세 ---------- */
