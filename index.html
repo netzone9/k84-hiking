@@ -133,11 +133,11 @@ nav.tabs .more[aria-current=page],nav.tabs .more[aria-expanded=true]{background:
     <button class="iconbtn" id="openLoad" aria-label="파일 불러오기">파일</button>
   </div>
   <nav class="tabs" id="tabs">
-    <a href="#summary">요약</a><a href="#years">연도별</a><a href="#members">회원</a><a href="#hikes">산행</a><a href="#leaders">대장</a><a href="#mountains">산</a><button type="button" class="more" id="moreBtn" aria-haspopup="true" aria-expanded="false" aria-label="더보기: 명예전당, 임원진, 회칙">⋯</button>
+    <a href="#summary">요약</a><a href="#years">연도별</a><a href="#members">회원</a><a href="#hikes">산행</a><a href="#leaders">대장</a><a href="#mountains">산</a><button type="button" class="more" id="moreBtn" aria-haspopup="true" aria-expanded="false" aria-label="더보기: 명예전당, 운영위원, 회칙">⋯</button>
   </nav>
 </div></header>
 
-<div class="moremenu" id="moreMenu" hidden><a href="#awards">명예전당</a><a href="#officers">임원진</a><a href="#rules">회칙</a></div>
+<div class="moremenu" id="moreMenu" hidden><a href="#awards">명예전당</a><a href="#officers">운영위원</a><a href="#rules">회칙</a></div>
 <main class="wrap" id="main"></main>
 
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="panel" id="panel"></div></div>
@@ -364,7 +364,9 @@ const TYPES = ['정기', '번개'];
 const LISTS = { '산림청': '산림청 100대', '한국산아': '한국의산하 100대', '한국의산': '한국의산 100대', '명산': '블랙야크 100명산', '명산+백': '블랙야크 명산+' };
 const KEY = 'k84-books-v1';
 let BOOKS = { master: null, current: null, files: {} }, D = null;
-const st = { yr: 'last', types: new Set(TYPES), q: '', mview: 'rank', lview: 'rank' };
+/* 고른 연도는 이 기기에 기억해서, 새로고침해도 그대로 */
+const YKEY = 'k84-yr';
+const st = { yr: (() => { try { return localStorage.getItem(YKEY) || 'last'; } catch (e) { return 'last'; } })(), hyr: (() => { try { return localStorage.getItem(YKEY + '-h') || ''; } catch (e) { return ''; } })(), types: new Set(TYPES), q: '', mview: 'rank', lview: 'rank' };
 
 /* ---------- 저장 ---------- */
 function save() { try { localStorage.setItem(KEY, JSON.stringify(BOOKS)); return true; } catch (e) { return false; } }
@@ -401,19 +403,21 @@ const VIEWS = { summary, years: yearsView, members, hikes: hikesView, leaders, m
 /* 임원: 결산 엑셀의 '임원진' 시트(data.js에 내장) */
 function officersView() {
   const O = window.K84_DATA && window.K84_DATA.officers;
-  if (!O) return '<h2>임원진</h2><p class="muted">임원 정보가 아직 없어요.</p>';
+  if (!O) return '<h2>운영위원</h2><p class="muted">임원 정보가 아직 없어요.</p>';
   const known = n => D && D.hikes.some(h => h.p.includes(n));
   const pa = n => known(n) ? ` class="click" data-person="${esc(n)}"` : '';
   const nowY = D ? D.years[0] : new Date().getFullYear();
+  /* [현] = 지금 집행부에 같은 직책·이름이 있거나, 임기가 올해를 포함 */
+  const isCur = (sec, o) => O.cur.some(c => c.name === o.name && c.role === sec.title.replace(/^역대\s*/, '')) || (o.from && o.from <= nowY && (o.to || o.from) >= nowY);
   const term = o => o.from ? `${o.from}${o.to && o.to !== o.from ? '~' + o.to : ''}` : '';
-  return `<h2>임원진</h2><p class="lead">이름을 누르면 산행 기록을 볼 수 있어요.</p>
+  return `<h2>운영위원</h2><p class="lead">이름을 누르면 산행 기록을 볼 수 있어요.</p>
   ${(() => {
     /* 한 사람 직책은 칸으로, 여러 명인 직책(운영위원 등)은 이름 목록으로 */
     const roles = [...new Set(O.cur.map(o => o.role))], one = roles.filter(r => O.cur.filter(o => o.role === r).length === 1), many = roles.filter(r => !one.includes(r));
     return (one.length ? `<h3>${esc(O.curTitle || '현 집행부')}</h3><div class="mini">${O.cur.filter(o => one.includes(o.role)).map(o => `<div${pa(o.name)}><span>${esc(o.role)}</span><b>${esc(o.name)}</b><span>${esc(o.dept)}${term(o) ? ' · ' + esc(term(o)) : ''}</span></div>`).join('')}</div>` : '')
       + many.map(r => { const l = O.cur.filter(o => o.role === r); return `<h3>${esc(r)} <span class="muted sm">${l.length}명</span></h3><div class="ppl">${l.map(o => known(o.name) ? `<button data-person="${esc(o.name)}">${esc(o.name)}</button>` : `<button disabled>${esc(o.name)}</button>`).join('')}</div>`; }).join('');
   })()}
-  ${(O.hist || (O.past ? [{ title: '역대 회장', list: O.past }] : [])).map(sec => `<h3>${esc(sec.title)}</h3><table><thead><tr><th>대</th><th>성명</th><th>학과</th><th class="n">임기</th></tr></thead><tbody>${sec.list.map(o => `<tr${pa(o.name)}><td>${esc(o.gen)}</td><td><b>${esc(o.name)}</b>${o.from && o.from <= nowY && (o.to || o.from) >= nowY ? ' <span class="tag 정기">현</span>' : ''}</td><td>${esc(o.dept)}</td><td class="n">${esc(term(o))}</td></tr>`).join('')}</tbody></table>`).join('')}`;
+  ${(O.hist || (O.past ? [{ title: '역대 회장', list: O.past }] : [])).map(sec => `<h3>${esc(sec.title)}</h3><table><thead><tr><th>대</th><th>성명</th><th>학과</th><th class="n">임기</th></tr></thead><tbody>${sec.list.map(o => `<tr${pa(o.name)}><td>${esc(o.gen)}</td><td><b>${esc(o.name)}</b>${isCur(sec, o) ? ' <span class="tag 정기">현</span>' : ''}</td><td>${esc(o.dept)}</td><td class="n">${esc(term(o))}</td></tr>`).join('')}</tbody></table>`).join('')}`;
 }
 /* 회칙: rules.js에 든 개정회칙 전문 */
 function rulesView() {
@@ -703,8 +707,8 @@ function alertBar(t) { const m = $('#main'); const p = document.createElement('p
 /* ---------- 이벤트 ---------- */
 $('#fileIn').onchange = e => { handle([...e.target.files]); e.target.value = ''; };
 $('#openLoad').onclick = () => { openSheet(loader(false)); bindLoader(); };
-$('#yr').onchange = e => { st.yr = e.target.value; render(); };
-document.addEventListener('click', e => { const b = e.target.closest('[data-hyr]'); if (!b) return; st.hyr = b.dataset.hyr; render(); });
+$('#yr').onchange = e => { st.yr = e.target.value; try { localStorage.setItem(YKEY, st.yr); } catch (er) {} render(); };
+document.addEventListener('click', e => { const b = e.target.closest('[data-hyr]'); if (!b) return; st.hyr = b.dataset.hyr; try { localStorage.setItem(YKEY + '-h', st.hyr); } catch (er) {} render(); });
 addEventListener('hashchange', () => { st.q = ''; render(); scrollTo(0, 0); });
 $('#sheet').onclick = e => { if (e.target.id === 'sheet') closeSheet(); };
 addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
