@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<title>고대! 84친구, 오~래 오래~</title>
+<title>고대! 84친구, 오~래 오래</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -92,7 +92,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--soft)}
 ol.how{padding-left:1.3em;color:var(--mute);font-size:15px}
 .sheet{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.35);display:none}
 .sheet.open{display:block}
-.panel{position:absolute;inset:auto 0 0 0;max-height:92vh;overflow:auto;background:var(--bg);border-radius:18px 18px 0 0;padding:18px max(4vw,16px) calc(28px + env(safe-area-inset-bottom))}
+.panel{position:absolute;inset:auto 0 0 0;max-height:calc(92vh / var(--z, 1));max-height:calc(92dvh / var(--z, 1));overflow:auto;background:var(--bg);border-radius:18px 18px 0 0;padding:18px max(4vw,16px) calc(28px + env(safe-area-inset-bottom))}
 @media(min-width:760px){.panel{inset:4vh auto 4vh 50%;transform:translateX(-50%);width:min(820px,92vw);border-radius:18px;max-height:none}}
 .phead{display:flex;align-items:flex-start;gap:12px;position:sticky;top:-18px;background:var(--bg);padding:6px 0 10px;z-index:2}
 .phead div{flex:1}
@@ -120,6 +120,8 @@ nav.tabs .more[aria-current=page],nav.tabs .more[aria-expanded=true]{background:
  nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--bg);border-top:1px solid var(--line);justify-content:space-around;padding:4px 4px calc(4px + env(safe-area-inset-bottom));gap:0}
  nav.tabs a{padding:8px 7px;font-size:14px;border-radius:10px}
  .hide-s{display:none}
+ /* 휴대폰에서는 화면 전체를 조금 크게 (글자·버튼·표 함께) */
+ :root{--z:1.12} body{zoom:var(--z)}
  .bar{gap:8px}.bar h1{font-size:17px}.bar select{padding:0 6px;max-width:124px}.bar .iconbtn{padding:0 10px}
  main{padding-bottom:calc(90px + env(safe-area-inset-bottom))}
  table{font-size:14px}
@@ -135,11 +137,11 @@ nav.tabs .more[aria-current=page],nav.tabs .more[aria-expanded=true]{background:
     <select id="yr" aria-label="결산년도"></select>
   </div>
   <nav class="tabs" id="tabs">
-    <a href="#summary">요약</a><a href="#years">연도별</a><a href="#members">회원</a><a href="#hikes">산행</a><a href="#leaders">대장</a><a href="#mountains">산</a><button type="button" class="more" id="moreBtn" aria-haspopup="true" aria-expanded="false" aria-label="더보기: 명예전당, 운영위원, 회칙">⋯</button>
+    <a href="#summary">요약</a><a href="#years">연도별</a><a href="#members">회원</a><a href="#hikes">산행</a><a href="#leaders">대장</a><a href="#mountains">산</a><button type="button" class="more" id="moreBtn" aria-haspopup="true" aria-expanded="false" aria-label="더보기: 명예의전당, 운영조직, 회칙">⋯</button>
   </nav>
 </div></header>
 
-<div class="moremenu" id="moreMenu" hidden><a href="#awards">명예전당</a><a href="#officers">운영위원</a><a href="#rules">회칙</a></div>
+<div class="moremenu" id="moreMenu" hidden><a href="#awards">명예의전당</a><a href="#officers">운영조직</a><a href="#rules">회칙</a></div>
 <main class="wrap" id="main"></main>
 
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="panel" id="panel"></div></div>
@@ -337,18 +339,18 @@ const K84 = (() => {
   /* MASTER(작년까지) + 결산(올해) 합치기 */
   function merge(master, current) {
     const books = [master, current].filter(Boolean);
-    const hikes = new Map(), att = {}, mounts = {}, awardsBy = {};
-    /* MASTER는 결산 파일의 첫 해 이전까지만, 그 해부터는 결산 파일 */
+    const hikes = new Map(), mounts = {}, awardsBy = {};
+    /* MASTER는 결산 파일의 첫 해 이전까지만, 그 해부터는 결산 파일.
+       참석자는 그 산행이 들어 있는 파일의 출석부에서만 가져와요(두 파일의 산행번호가 겹쳐도 섞이지 않게) */
     const cy = current && current.hikes.length ? Math.min(...current.hikes.map(h => h.yr)) : Infinity;
-    for (const b of books) {
-      for (const h of b.hikes) if (b === current || h.yr < cy) hikes.set(h.no, h);
-      for (const k in b.att) att[k] = b.att[k];
+    books.forEach((b, bi) => {
+      for (const h of b.hikes) if (b === current || h.yr < cy) { h.id = (bi + 1) * 1e8 + h.no; h.p = [...new Set(b.att[h.no] || [])]; hikes.set(h.id, h); }
       Object.assign(mounts, b.mounts);
       const yrs = {}; for (const a of b.awards) (yrs[a.yr] ||= []).push(a);
       Object.assign(awardsBy, yrs);
-    }
-    const list = [...hikes.values()].sort((a, b) => a.no - b.no);
-    for (const h of list) { h.p = [...new Set(att[h.no] || [])]; if (!h.ht && mounts[h.m]) h.ht = mounts[h.m].ht; if (!h.rg && mounts[h.m]) h.rg = mounts[h.m].rg; }
+    });
+    const list = [...hikes.values()].sort((a, b) => a.d.localeCompare(b.d) || a.id - b.id);
+    for (const h of list) { if (!h.ht && mounts[h.m]) h.ht = mounts[h.m].ht; if (!h.rg && mounts[h.m]) h.rg = mounts[h.m].rg; }
     const awards = Object.keys(awardsBy).sort().flatMap(y => awardsBy[y]);
     return { hikes: list, mounts, awards };
   }
@@ -412,21 +414,21 @@ const VIEWS = { summary, years: yearsView, members, hikes: hikesView, leaders, m
 /* 임원: 결산 엑셀의 '임원진' 시트(data.js에 내장) */
 function officersView() {
   const O = window.K84_DATA && window.K84_DATA.officers;
-  if (!O) return '<h2>운영위원</h2><p class="muted">임원 정보가 아직 없어요.</p>';
+  if (!O) return '<h2>운영조직</h2><p class="muted">임원 정보가 아직 없어요.</p>';
   const known = n => D && D.hikes.some(h => h.p.includes(n));
   const pa = n => known(n) ? ` class="click" data-person="${esc(n)}"` : '';
   const nowY = D ? D.years[0] : new Date().getFullYear();
   /* [현] = 지금 집행부에 같은 직책·이름이 있거나, 임기가 올해를 포함 */
-  const isCur = (sec, o) => O.cur.some(c => c.name === o.name && c.role === sec.title.replace(/^역대\s*/, '')) || (o.from && o.from <= nowY && (o.to || o.from) >= nowY);
+  const isCur = (sec, o) => O.cur.some(c => c.name === o.name && c.role === (/^\d+\s*대$/.test(o.gen) ? sec.title.replace(/^역대\s*/, '') : o.gen)) || (o.from && o.from <= nowY && (o.to || o.from) >= nowY);
   const term = o => o.from ? `${o.from}${o.to && o.to !== o.from ? '~' + o.to : ''}` : '';
-  return `<h2>운영위원</h2><p class="lead">이름을 누르면 산행 기록을 볼 수 있어요.</p>
+  return `<h2>운영조직</h2><p class="lead">이름을 누르면 산행 기록을 볼 수 있어요.</p>
   ${(() => {
     /* 한 사람 직책은 칸으로, 여러 명인 직책(운영위원 등)은 이름 목록으로 */
     const roles = [...new Set(O.cur.map(o => o.role))], one = roles.filter(r => O.cur.filter(o => o.role === r).length === 1), many = roles.filter(r => !one.includes(r));
     return (one.length ? `<h3>${esc(O.curTitle || '현 집행부')}</h3><div class="mini">${O.cur.filter(o => one.includes(o.role)).map(o => `<div${pa(o.name)}><span>${esc(o.role)}</span><b>${esc(o.name)}</b><span>${esc(o.dept)}${term(o) ? ' · ' + esc(term(o)) : ''}</span></div>`).join('')}</div>` : '')
       + many.map(r => { const l = O.cur.filter(o => o.role === r); return `<h3>${esc(r)} <span class="muted sm">${l.length}명</span></h3><div class="ppl">${l.map(o => known(o.name) ? `<button data-person="${esc(o.name)}">${esc(o.name)}</button>` : `<button disabled>${esc(o.name)}</button>`).join('')}</div>`; }).join('');
   })()}
-  ${(O.hist || (O.past ? [{ title: '역대 회장', list: O.past }] : [])).map(sec => `<h3>${esc(sec.title)}</h3><table><thead><tr><th>대</th><th>성명</th><th>학과</th><th class="n">임기</th></tr></thead><tbody>${sec.list.map(o => `<tr${pa(o.name)}><td>${esc(o.gen)}</td><td><b>${esc(o.name)}</b>${isCur(sec, o) ? ' <span class="tag 정기">현</span>' : ''}</td><td>${esc(o.dept)}</td><td class="n">${esc(term(o))}</td></tr>`).join('')}</tbody></table>`).join('')}`;
+  ${(O.hist || (O.past ? [{ title: '역대 회장', list: O.past }] : [])).map(sec => `<h3>${esc(sec.title)}</h3><table><thead><tr><th>${esc(sec.col || (/^역대/.test(sec.title) ? '대수' : '직책'))}</th><th>성명</th><th>학과</th><th class="n">임기</th></tr></thead><tbody>${sec.list.map(o => `<tr${pa(o.name)}><td>${esc(o.gen)}</td><td><b>${esc(o.name)}</b>${isCur(sec, o) ? ' <span class="tag 정기">현</span>' : ''}</td><td>${esc(o.dept)}</td><td class="n">${esc(term(o))}</td></tr>`).join('')}</tbody></table>`).join('')}`;
 }
 /* 회칙: rules.js에 든 개정회칙 전문 */
 function rulesView() {
@@ -556,7 +558,7 @@ function nights(h) { const n = Math.round((Date.parse(h.d2) - Date.parse(h.d)) /
 const endTxt = h => (h.d2.slice(0, 4) === h.d.slice(0, 4) ? h.d2.slice(5) : h.d2.slice(2)).replace(/-/g, '.');
 function hikeTable(list, compact) {
   return `<table><thead><tr><th>일자</th><th>산행지</th><th class="n">인원</th></tr></thead><tbody>
-  ${list.map(h => `<tr class="click" data-hike="${h.no}"><td class="sm" style="white-space:nowrap">${esc(h.d.slice(2).replace(/-/g, '.'))}${multi(h) ? `<br><span class="muted">~${esc(endTxt(h))}</span>` : ''}</td><td>${esc(h.m)} ${h.ld.map(n => `<span class="tag">${esc(n)}</span>`).join('')}${typeTags(h.t)}${compact ? '' : `<div class="sm muted">${esc(h.c.split('\n')[0].slice(0, 60))}</div>`}</td><td class="n">${h.p.length}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">해당 산행이 없어요</td></tr>'}</tbody></table>`;
+  ${list.map(h => `<tr class="click" data-hike="${h.id}"><td class="sm" style="white-space:nowrap">${esc(h.d.slice(2).replace(/-/g, '.'))}${multi(h) ? `<br><span class="muted">~${esc(endTxt(h))}</span>` : ''}</td><td>${esc(h.m)} ${h.ld.map(n => `<span class="tag">${esc(n)}</span>`).join('')}${typeTags(h.t)}${compact ? '' : `<div class="sm muted">${esc(h.c.split('\n')[0].slice(0, 60))}</div>`}</td><td class="n">${h.p.length}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">해당 산행이 없어요</td></tr>'}</tbody></table>`;
 }
 
 function members() {
@@ -586,7 +588,7 @@ function hikesView() {
   const isAll = st.yr === 'all';
   if (isAll && !D.years.includes(+st.hyr)) st.hyr = String(D.years[0]);
   const hy = isAll ? +st.hyr : +st.yr;
-  const q = st.q; const hs = sel().filter(h => !q || (h.m + h.c + h.ld.join() + h.p.join()).includes(q)).sort((a, b) => b.no - a.no);
+  const q = st.q; const hs = sel().filter(h => !q || (h.m + h.c + h.ld.join() + h.p.join()).includes(q)).sort((a, b) => b.d.localeCompare(a.d) || b.id - a.id);
   const yc = `<div class="chips yrchips" role="group" aria-label="결산년도">${D.years.map(y => `<button class="chip" data-hyr="${y}" aria-pressed="${hy === y}">${y}년</button>`).join('')}</div>`;
   const shown = hs.filter(h => h.yr === hy);
   const list = hikeTable(shown, false);
@@ -628,12 +630,12 @@ function mountains() {
 }
 
 function awards() {
-  /* 명예전당은 위에서 고른 연도와 상관없이 전체 수상 이력을 최근 순으로 */
+  /* 명예의전당은 위에서 고른 연도와 상관없이 전체 수상 이력을 최근 순으로 */
   const ys = [...new Set(D.awards.map(a => a.yr))].sort((a, b) => b - a);
   const pendY = new Set(D.awards.filter(a => a.pend).map(a => a.yr));
   const body = ys.map(y => { if (pendY.has(y)) return `<h3>${y}년</h3><p class="muted">${esc(D.awards.find(a => a.pend && a.yr === y).cat)}</p>`; const g = new Map(); for (const a of D.awards.filter(a => a.yr === y)) { const k = a.cat + (a.gr && a.gr !== '확정' ? ' · ' + a.gr : ''); (g.get(k) || g.set(k, []).get(k)).push(a); }
     return `<h3>${y}년</h3><table><tbody>${[...g].map(([k, list]) => `<tr><td style="width:34%">${esc(k)}</td><td><div class="ppl" style="margin:0">${list.map(a => `<button data-person="${esc(a.p)}">${esc(a.p)}${a.n ? ` <span class="muted sm">${a.n}회</span>` : ''}</button>`).join('')}</div>${list.filter(a => a.note).map(a => `<div class="sm muted">${esc(a.p)}: ${esc(a.note)}</div>`).join('')}</td></tr>`).join('')}</tbody></table>`; }).join('');
-  return `<h2>명예전당</h2>${body || '<p class="muted">수상 기록이 아직 없어요.</p>'}`;
+  return `<h2>명예의전당</h2>${body || '<p class="muted">수상 기록이 아직 없어요.</p>'}`;
 }
 
 /* ---------- 상세 ---------- */
@@ -648,6 +650,18 @@ function openSheet(html) {
 }
 function closeSheet() { $('#sheet').classList.remove('open'); SH = []; }
 const close = '<button class="iconbtn" data-close aria-label="닫기">닫기</button>';
+/* 개인 화면: 운영위원 시트(역대 회장·주요임원·임원·운영위원)에서 이 사람의 직책 */
+function offHist(p) {
+  const O = window.K84_DATA && window.K84_DATA.officers; if (!O) return '';
+  const term = o => o.from ? `${o.from}${o.to && o.to !== o.from ? '~' + o.to : ''}` : '';
+  const rows = [];
+  for (const o of O.cur || []) if (o.name === p) rows.push({ k: (o.role === '운영위원' ? '' : '현 ') + o.role, t: term(o), f: o.from || 9999 });
+  for (const sec of O.hist || []) for (const o of sec.list) if (o.name === p)
+    rows.push({ k: /^\d+\s*대$/.test(o.gen) ? `${sec.title.replace(/^역대\s*/, '')} ${o.gen}` : o.gen, t: term(o), f: o.from || 0 });
+  if (!rows.length) return '';
+  rows.sort((a, b) => b.f - a.f);
+  return `<h3>임원 이력</h3><div class="ppl">${rows.map(r => `<span class="tag" style="font-size:14px;padding:4px 10px">${esc(r.k)}${r.t ? ` <span class="muted">${esc(r.t)}</span>` : ''}</span>`).join('')}</div>`;
+}
 function person(p) {
   const mine = D.hikes.filter(h => h.p.includes(p)); const cur = mine.filter(h => inYr(h) && st.types.has(h.t));
   const fy = mine.length ? Math.min(...mine.map(h => h.yr)) : 0; const ys = [...D.years].reverse().filter(y => y >= fy); const by = {}; for (const h of mine) by[h.yr] = (by[h.yr] || 0) + 1;
@@ -662,12 +676,12 @@ function person(p) {
   <div><span>누적 시간</span><b>${fmt(hr)}시간</b><span>${fmt(hr / 24)}일</span></div></div>
   <p class="muted sm">위 숫자는 선택한 기간(${esc(yrLabel())})과 산행유형 기준이에요.</p>
   <h3>연도별 참석 <span class="muted sm">(전체 유형)</span></h3>${bars(yb, mx)}
-  ${aw.length ? `<h3>수상</h3><ul>${aw.map(a => `<li>${a.yr}년 ${esc(a.cat)}${a.gr && a.gr !== '확정' ? ' ' + esc(a.gr) : ''}${a.n ? ` (${a.n}회)` : ''}${a.note ? ` <span class="muted sm">${esc(a.note)}</span>` : ''}</li>`).join('')}</ul>` : ''}
+  ${offHist(p)}${aw.length ? `<h3>수상</h3><ul>${aw.map(a => `<li>${a.yr}년 ${esc(a.cat)}${a.gr && a.gr !== '확정' ? ' ' + esc(a.gr) : ''}${a.n ? ` (${a.n}회)` : ''}${a.note ? ` <span class="muted sm">${esc(a.note)}</span>` : ''}</li>`).join('')}</ul>` : ''}
   <h3>다녀온 산 ${mts.length}곳</h3><div class="ppl">${mts.map(o => `<button data-mount="${esc(o.k)}">${esc(o.k)} <span class="muted sm">${o.n}</span></button>`).join('')}</div>
   <h3>산행 기록</h3>${hikeTable([...cur].reverse(), false)}`;
 }
 function hike(no) {
-  const h = D.hikes.find(x => x.no === +no); if (!h) return '';
+  const h = D.hikes.find(x => x.id === +no); if (!h) return '';
   return `<div class="phead"><div><h2>${esc(h.m)}</h2><p class="lead">${esc(h.d)}${multi(h) ? ' ~ ' + esc(h.d2) + ' (' + esc(nights(h)) + ')' : ''} · ${typeTags(h.t)}</p></div>${close}</div>
   <div class="mini"><div><span>참석</span><b>${h.p.length}명</b></div><div><span>대장</span><b style="font-size:16px">${esc(h.ld.join(', ') || '-')}</b></div><div><span>높이</span><b>${h.ht ? fmt(h.ht) + 'm' : '-'}</b></div><div><span>거리·시간</span><b>${fmt(h.km)}km · ${fmt(h.hr)}h</b></div></div>
   ${h.c ? `<h3>코스</h3><p style="white-space:pre-line">${esc(h.c)}</p>` : ''}${h.g ? `<p class="muted">${esc(h.g)}</p>` : ''}
