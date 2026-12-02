@@ -112,6 +112,8 @@ nav.tabs .more[aria-current=page],nav.tabs .more[aria-expanded=true]{background:
 .moremenu[hidden]{display:none}
 .moremenu a{padding:12px 16px;border-radius:10px;text-decoration:none;color:var(--ink);font-weight:600;font-size:16px}
 .moremenu a[aria-current=page]{background:var(--soft);color:var(--acc)}
+.ppl button[aria-pressed=true]{border-color:var(--acc);color:var(--acc);font-weight:600}
+.pall{border:1px solid var(--line);background:var(--chip);border-radius:999px;padding:4px 12px;font-size:15px;cursor:pointer;margin-left:4px;vertical-align:middle}.pall[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
 .foot{margin-top:40px;color:var(--mute);font-size:13px;border-top:1px solid var(--line);padding-top:14px}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 @media(max-width:760px){
@@ -675,8 +677,10 @@ function person(p) {
   <p class="muted sm">위 숫자는 선택한 기간(${esc(yrLabel())})과 산행유형 기준이에요.</p>
   <h3>연도별 참석 <span class="muted sm">(전체 유형)</span></h3>${bars(yb, mx)}
   ${offHist(p)}${aw.length ? `<h3>수상</h3><ul>${aw.map(a => `<li>${a.yr}년 ${esc(a.cat)}${a.gr && a.gr !== '확정' ? ' ' + esc(a.gr) : ''}${a.n ? ` (${a.n}회)` : ''}${a.note ? ` <span class="muted sm">${esc(a.note)}</span>` : ''}</li>`).join('')}</ul>` : ''}
-  <h3>다녀온 산 ${mts.length}곳</h3><div class="ppl">${mts.map(o => `<button data-mount="${esc(o.k)}">${esc(o.k)} <span class="muted sm">${o.n}</span></button>`).join('')}</div>
-  <h3>산행 기록</h3>${hikeTable([...cur].reverse(), false)}`;
+  <h3>다녀온 산 <button class="pall" data-pm="" data-pp="${esc(p)}" aria-pressed="true">${mts.length}곳 · 전체 ${cur.length}회</button></h3>
+  <p class="muted sm">산을 누르면 아래 목록이 그 산의 산행만 보여요. 숫자를 누르면 다시 전체가 나와요.</p>
+  <div class="ppl">${mts.map(o => `<button data-pm="${esc(o.k)}" data-pp="${esc(p)}" aria-pressed="false">${esc(o.k)} <span class="muted sm">${o.n}</span></button>`).join('')}</div>
+  <h3 id="phT">산행 기록 <span class="muted sm">${cur.length}회</span></h3><div id="phL">${hikeTable([...cur].reverse(), false)}</div>`;
 }
 function hike(no) {
   const h = D.hikes.find(x => x.id === +no); if (!h) return '';
@@ -735,6 +739,17 @@ function alertBar(t) { const m = $('#main'); const p = document.createElement('p
 /* ---------- 이벤트 ---------- */
 $('#fileIn').onchange = e => { handle([...e.target.files]); e.target.value = ''; };
 $('#yr').onchange = e => { st.yr = e.target.value; try { localStorage.setItem(YKEY, st.yr); } catch (er) {} render(); };
+/* 개인 화면: 다녀온 산을 누르면 아래 산행 기록을 그 산으로 거르기 (그 사람이 간 산행만) */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-pm]'); if (!b) return;
+  const p = b.dataset.pp, m = b.dataset.pm, panel = $('#panel');
+  const cur = D.hikes.filter(h => h.p.includes(p) && inYr(h) && st.types.has(h.t) && (!m || h.m === m));
+  panel.querySelectorAll('[data-pm]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.pm === m)));
+  const T = panel.querySelector('#phT'), L = panel.querySelector('#phL'); if (!T || !L) return;
+  T.innerHTML = `${m ? esc(m) + ' ' : ''}산행 기록 <span class="muted sm">${cur.length}회</span>`;
+  L.innerHTML = hikeTable([...cur].reverse(), false);
+  const hd = panel.querySelector('.phead'); panel.scrollTo({ top: Math.max(0, T.offsetTop - (hd ? hd.offsetHeight : 0) - 8), behavior: 'smooth' });
+});
 document.addEventListener('click', e => { const b = e.target.closest('[data-hyr]'); if (!b) return; st.hyr = b.dataset.hyr; try { localStorage.setItem(YKEY + '-h', st.hyr); } catch (er) {} render(); });
 addEventListener('hashchange', () => { st.q = ''; render(); scrollTo(0, 0); });
 $('#sheet').onclick = e => { if (e.target.id === 'sheet') closeSheet(); };
