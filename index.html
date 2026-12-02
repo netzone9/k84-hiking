@@ -657,7 +657,7 @@ function offHist(p) {
   const rows = [];
   for (const o of O.cur || []) if (o.name === p) rows.push({ k: (o.role === '운영위원' ? '' : '현 ') + o.role, t: term(o), f: o.from || 9999 });
   for (const sec of O.hist || []) for (const o of sec.list) if (o.name === p)
-    rows.push({ k: /^\d+\s*대$/.test(o.gen) ? `${sec.title.replace(/^역대\s*/, '')} ${o.gen}` : o.gen, t: term(o), f: o.from || 0 });
+    rows.push({ k: /^\d+\s*대$/.test(o.gen) ? sec.title.replace(/^역대\s*/, '') : o.gen, t: term(o), f: o.from || 0 });
   if (!rows.length) return '';
   rows.sort((a, b) => b.f - a.f);
   return `<h3>임원 이력</h3><div class="ppl">${rows.map(r => `<span class="tag" style="font-size:14px;padding:4px 10px">${esc(r.k)}${r.t ? ` <span class="muted">${esc(r.t)}</span>` : ''}</span>`).join('')}</div>`;
