@@ -8,10 +8,13 @@
 <meta name="apple-mobile-web-app-title" content="고대84산행">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121417" media="(prefers-color-scheme: dark)">
+<meta property="og:image" content="https://netzone9.github.io/k84-hiking/icons/icon-512.png">
+<meta property="og:image:width" content="512">
+<meta property="og:image:height" content="512">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<title>고대! 84친구, 오~래 오래</title>
+<title>고대! 84친구, 오~래 오래~</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -130,7 +133,6 @@ nav.tabs .more[aria-current=page],nav.tabs .more[aria-expanded=true]{background:
     <svg class="mark" viewBox="0 0 28 28" aria-hidden="true"><path d="M1 24 L9 11 L13 16 L18 6 L27 24 Z" fill="var(--acc)"/><path d="M18 6 L21 12 L19 11 L17 13 L15.5 11.5 Z" fill="var(--bg)"/></svg>
     <h1>산행기록</h1>
     <select id="yr" aria-label="결산년도"></select>
-    <button class="iconbtn" id="openLoad" aria-label="파일 불러오기">파일</button>
   </div>
   <nav class="tabs" id="tabs">
     <a href="#summary">요약</a><a href="#years">연도별</a><a href="#members">회원</a><a href="#hikes">산행</a><a href="#leaders">대장</a><a href="#mountains">산</a><button type="button" class="more" id="moreBtn" aria-haspopup="true" aria-expanded="false" aria-label="더보기: 명예전당, 운영위원, 회칙">⋯</button>
@@ -303,6 +305,13 @@ const K84 = (() => {
       for (let r = 1; r < W.length; r++) {
         const x = W[r];
         if (x[0] != null) { const y = num(x[0]); if (y > 2000) { yr = y; cat = ''; grade = ''; } }
+        /* 발표 전인 해: 수상항목에 '미정'이라고 적은 줄 → 수상자 칸의 글자(예: 심사중)를 보여 주고 그해 수상자는 숨김.
+           수상자 칸이 비어 있으면 '미정'으로, 수상항목 칸만 적은 줄(2026 | 심사중)도 같은 뜻으로 봐요 */
+        if (x[0] != null && num(x[0]) > 2000) {
+          const nc = newFmt ? 3 : 2, c1 = str(x[1]).replace(/\s+/g, ''), who = str(x[nc]);
+          const t = c1 === '미정' ? (who || '미정') : (!nm(x[nc]) ? x.slice(1).map(str).find(Boolean) : '');
+          if (t) { out.awards.push({ yr, cat: t, gr: '', p: '', n: null, note: '', pend: true }); continue; }
+        }
         if (newFmt) {
           if (x[1] != null) { cat = str(x[1]).replace(/\s+/g, ' '); grade = ''; }
           if (x[2] != null) grade = str(x[2]).replace(/\s+/g, ' ');
@@ -479,6 +488,13 @@ function foot() {
   return '';
 }
 
+/* 요약 화면 맨 아래: 최종 업데이트 일시와 기준 파일 (data.js를 만들 때 자동으로 들어감) */
+function updInfo() {
+  const K = window.K84_DATA; if (!K) return '';
+  const t = K.ts ? new Date(K.ts).toLocaleString('sv-SE', { timeZone: 'Asia/Seoul' }).slice(0, 16).replace(/-/g, '.') : '';
+  const names = [K.files?.master?.name, K.files?.current?.name].filter(Boolean).map(n => n.replace(/\.xlsx$/i, ''));
+  return `<div class="foot">${t ? `최종 업데이트 ${esc(t)}` : ''}${names.length ? `<br>기준 파일: ${names.map(esc).join(' · ')}` : ''}</div>`;
+}
 function summary() {
   const hs = sel(), ppl = new Set(hs.flatMap(h => h.p)), a = att(hs);
   const prevY = st.yr !== 'all' && D.years.includes(+st.yr - 1) ? +st.yr - 1 : null;
@@ -501,7 +517,7 @@ function summary() {
     <section><h3>참석 순위 <span class="muted sm">※ 최다산행자 선정은 별도 기준 적용</span></h3>${bars(top, top[0]?.n)}<p class="sm"><a href="#members">전체 순위 보기</a></p></section>
     <section><h3>최근 산행</h3>${hikeTable(recent, true)}</section>
   </div>
-  <h3>${st.yr === 'all' ? '년도별 현황' : '월별 현황'}</h3>${monthTable(hs)}`;
+  <h3>${st.yr === 'all' ? '년도별 현황' : '월별 현황'}</h3>${monthTable(hs)}${updInfo()}`;
 }
 function seriesFor(hs) {
   if (st.yr === 'all') { const ys = [...D.years].reverse(); return ys.map(y => ({ k: String(y).slice(2) + '년', n: att(hs.filter(h => h.yr === y)), c: hs.filter(h => h.yr === y).length })); }
@@ -614,7 +630,8 @@ function mountains() {
 function awards() {
   /* 명예전당은 위에서 고른 연도와 상관없이 전체 수상 이력을 최근 순으로 */
   const ys = [...new Set(D.awards.map(a => a.yr))].sort((a, b) => b - a);
-  const body = ys.map(y => { const g = new Map(); for (const a of D.awards.filter(a => a.yr === y)) { const k = a.cat + (a.gr && a.gr !== '확정' ? ' · ' + a.gr : ''); (g.get(k) || g.set(k, []).get(k)).push(a); }
+  const pendY = new Set(D.awards.filter(a => a.pend).map(a => a.yr));
+  const body = ys.map(y => { if (pendY.has(y)) return `<h3>${y}년</h3><p class="muted">${esc(D.awards.find(a => a.pend && a.yr === y).cat)}</p>`; const g = new Map(); for (const a of D.awards.filter(a => a.yr === y)) { const k = a.cat + (a.gr && a.gr !== '확정' ? ' · ' + a.gr : ''); (g.get(k) || g.set(k, []).get(k)).push(a); }
     return `<h3>${y}년</h3><table><tbody>${[...g].map(([k, list]) => `<tr><td style="width:34%">${esc(k)}</td><td><div class="ppl" style="margin:0">${list.map(a => `<button data-person="${esc(a.p)}">${esc(a.p)}${a.n ? ` <span class="muted sm">${a.n}회</span>` : ''}</button>`).join('')}</div>${list.filter(a => a.note).map(a => `<div class="sm muted">${esc(a.p)}: ${esc(a.note)}</div>`).join('')}</td></tr>`).join('')}</tbody></table>`; }).join('');
   return `<h2>명예전당</h2>${body || '<p class="muted">수상 기록이 아직 없어요.</p>'}`;
 }
@@ -635,7 +652,7 @@ function person(p) {
   const mine = D.hikes.filter(h => h.p.includes(p)); const cur = mine.filter(h => inYr(h) && st.types.has(h.t));
   const fy = mine.length ? Math.min(...mine.map(h => h.yr)) : 0; const ys = [...D.years].reverse().filter(y => y >= fy); const by = {}; for (const h of mine) by[h.yr] = (by[h.yr] || 0) + 1;
   const ht = cur.reduce((s, h) => s + h.ht, 0), km = cur.reduce((s, h) => s + h.km, 0), hr = cur.reduce((s, h) => s + h.hr, 0);
-  const mts = countBy(cur, h => [h.m]); const aw = D.awards.filter(a => a.p === p);
+  const mts = countBy(cur, h => [h.m]); const pendY = new Set(D.awards.filter(a => a.pend).map(a => a.yr)); const aw = D.awards.filter(a => a.p === p && !pendY.has(a.yr));
   const first = mine[0]; const led = cur.filter(h => h.ld[0] === p).length;
   const yb = ys.map(y => ({ k: y + '년', n: by[y] || 0 })); const mx = Math.max(...yb.map(o => o.n));
   return `<div class="phead"><div><h2>${esc(p)}</h2><p class="lead">${esc(yrLabel())}${first ? ` · 첫 산행 ${esc(first.d)} ${esc(first.m)}` : ''}</p></div>${close}</div>
@@ -705,7 +722,6 @@ function alertBar(t) { const m = $('#main'); const p = document.createElement('p
 
 /* ---------- 이벤트 ---------- */
 $('#fileIn').onchange = e => { handle([...e.target.files]); e.target.value = ''; };
-$('#openLoad').onclick = () => { openSheet(loader(false)); bindLoader(); };
 $('#yr').onchange = e => { st.yr = e.target.value; try { localStorage.setItem(YKEY, st.yr); } catch (er) {} render(); };
 document.addEventListener('click', e => { const b = e.target.closest('[data-hyr]'); if (!b) return; st.hyr = b.dataset.hyr; try { localStorage.setItem(YKEY + '-h', st.hyr); } catch (er) {} render(); });
 addEventListener('hashchange', () => { st.q = ''; render(); scrollTo(0, 0); });
