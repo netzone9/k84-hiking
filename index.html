@@ -690,11 +690,13 @@ function hike(no) {
   <h3>참석자 ${h.p.length}명</h3><div class="ppl">${h.p.map(p => `<button data-person="${esc(p)}">${esc(p)}</button>`).join('')}</div>`;
 }
 function mount(n) {
-  const all = D.hikes.filter(h => h.m === n); const m = D.mounts[n] || {};
+  /* 산 상세도 위에서 고른 결산년도·산행유형 조건을 그대로 따라요 */
+  const all = sel().filter(h => h.m === n); const m = D.mounts[n] || {};
+  const cond = `${esc(yrLabel())} · ${esc(TYPES.filter(t => st.types.has(t)).join('·'))}`;
   return `<div class="phead"><div><h2>${esc(n)}</h2><p class="lead">${esc([m.rg, m.addr, m.ht ? fmt(m.ht) + 'm' : ''].filter(Boolean).join(' · '))}</p></div>${close}</div>
   ${(m.mk || []).length ? `<p>${m.mk.map(k => `<span class="tag">${esc(LISTS[k] || k)}</span>`).join('')}</p>` : ''}
-  <div class="mini"><div><span>전체 산행</span><b>${all.length}회</b></div><div><span>연인원</span><b>${fmt(att(all))}명</b></div><div><span>마지막 산행</span><b style="font-size:16px">${esc(all.at(-1)?.d || '-')}</b></div></div>
-  <h3>산행 기록 <span class="muted sm">(전체 기간)</span></h3>${hikeTable([...all].reverse(), false)}`;
+  <div class="mini"><div><span>산행</span><b>${all.length}회</b></div><div><span>연인원</span><b>${fmt(att(all))}명</b></div><div><span>마지막 산행</span><b style="font-size:16px">${esc(all.at(-1)?.d || '-')}</b></div></div>
+  <h3>산행 기록 <span class="muted sm">(${cond})</span></h3>${hikeTable([...all].reverse(), false)}`;
 }
 function leader(n) {
   const hs = sel().filter(h => h.ld[0] === n).reverse();
