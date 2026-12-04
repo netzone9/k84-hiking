@@ -557,43 +557,56 @@ function monthTable(hs) {
 const multi = h => h.d2 && h.d2 > h.d;
 function nights(h) { const n = Math.round((Date.parse(h.d2) - Date.parse(h.d)) / 864e5); return n > 0 ? `${n}박${n + 1}일` : ''; }
 const endTxt = h => (h.d2.slice(0, 4) === h.d.slice(0, 4) ? h.d2.slice(5) : h.d2.slice(2)).replace(/-/g, '.');
-function hikeTable(list, compact) {
-  return `<table><thead><tr><th>일자</th><th>산행지</th><th class="n">인원</th></tr></thead><tbody>
+function hikeTable(list, compact, sortKey) {
+  return `<table><thead><tr>${sortKey ? sortTh(sortKey, 'd', '일자', '', 'asc') : '<th>일자</th>'}<th>산행지</th><th class="n">인원</th></tr></thead><tbody>
   ${list.map(h => `<tr class="click" data-hike="${h.id}"><td class="sm" style="white-space:nowrap">${esc(h.d.slice(2).replace(/-/g, '.'))}${multi(h) ? `<br><span class="muted">~${esc(endTxt(h))}</span>` : ''}</td><td>${esc(h.m)} ${h.ld.map(n => `<span class="tag">${esc(n)}</span>`).join('')}${typeTags(h.t)}${compact ? '' : `<div class="sm muted">${esc(h.c.split('\n')[0].slice(0, 60))}</div>`}</td><td class="n">${h.p.length}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">해당 산행이 없어요</td></tr>'}</tbody></table>`;
 }
 
-/* 이름 정렬: 처음 누르면 가나다순(▲), 다시 누르면 역순(▼), 또 누르면 가나다순. 순위·합계를 누르면 횟수순으로 돌아가요 */
-function byName(list, key) { const o = st[key]; if (!o) return list; const f = o === 'asc' ? 1 : -1; return [...list].sort((a, b) => f * a.k.localeCompare(b.k, 'ko')); }
-const nameTh = (key, label) => `<th class="sortable${st[key] ? ' on' : ''}" data-sort="${key}" title="눌러서 이름순 정렬">${label}${st[key] === 'asc' ? ' ▲' : st[key] === 'desc' ? ' ▼' : ''}</th>`;
-const cntTh = (key, label, cls) => `<th class="${cls || 'n'} sortable${st[key] ? '' : ' on'}" data-sortreset="${key}" title="눌러서 횟수순 정렬">${label}</th>`;
-/* 회원·대장 표(가로 칸): 결산년도를 고르면 월별(12월~11월), 전체 기간이면 연도별(최근 연도부터). 합계는 이름 바로 다음 */
-function matrix(kind) {
-  const isAll = st.yr === 'all', q = st.q, key = kind === 'm' ? 'msort' : 'lsort';
-  const base = isAll ? D.hikes.filter(h => st.types.has(h.t)) : sel();
-  const cols = isAll ? [...D.years].sort((a, b) => b - a).map(y => ({ k: y, label: String(y).slice(2) + '년', f: h => h.yr === y }))
-    : [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(m => ({ k: m, label: m + '월', f: h => +h.d.slice(5, 7) === m }));
+/* 표 정렬: 칸 제목을 누르면 그 칸으로 정렬, 같은 칸을 다시 누르면 ▲/▼가 번갈아 바뀌어요.
+   글자 칸(이름·산행지)은 처음에 가나다순 ▲, 숫자 칸은 처음에 많은 순 ▼ */
+const SORTS = { msort: { by: 'n', dir: 'desc' }, lsort: { by: 'n', dir: 'desc' }, hsort: { by: 'd', dir: 'desc' }, tsort: { by: 'n', dir: 'desc' } };
+function sortRows(list, key, get) {
+  const o = st[key] || SORTS[key], f = o.dir === 'asc' ? 1 : -1, g = get[o.by] || get.n;
+  return [...list].sort((a, b) => { const x = g(a), y = g(b);
+    return (typeof x === 'string' ? f * x.localeCompare(y, 'ko') : f * (x - y)) || (a.k ? a.k.localeCompare(b.k, 'ko') : 0); });
+}
+const sortTh = (key, by, label, cls, first) => { const o = st[key] || SORTS[key], on = o.by === by;
+  return `<th class="${cls || ''} sortable${on ? ' on' : ''}" data-sort="${key}" data-by="${by}" data-first="${first || 'desc'}" title="눌러서 정렬">${label}${on ? (o.dir === 'asc' ? ' ▲' : ' ▼') : ''}</th>`; };
+/* 보기 버튼: 전체 · 월별 · 연도별(연도별은 위에서 '전체 기간'을 골랐을 때만) */
+function viewOf(cur) { return cur === 'years' && st.yr !== 'all' ? 'months' : (cur === 'years' || cur === 'months' ? cur : 'rank'); }
+function segBtns(attr, v) {
+  return `<div class="seg"><button ${attr}="rank" aria-pressed="${v === 'rank'}">전체</button><button ${attr}="months" aria-pressed="${v === 'months'}">월별</button>${st.yr === 'all' ? `<button ${attr}="years" aria-pressed="${v === 'years'}">연도별</button>` : ''}</div>`;
+}
+/* 회원·대장 가로 표: 월별은 12월~11월, 연도별은 최근 연도부터. 순위 | 이름 | 합계 | 월(연도)… */
+function matrix(kind, mode) {
+  const q = st.q, key = kind === 'm' ? 'msort' : 'lsort';
+  const base = sel();
+  const cols = mode === 'years' ? [...D.years].sort((a, b) => b - a).map(y => ({ k: 'c' + y, label: String(y).slice(2) + '년', f: h => h.yr === y }))
+    : [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(m => ({ k: 'c' + m, label: m + '월', f: h => +h.d.slice(5, 7) === m }));
   const keyOf = kind === 'm' ? (h => h.p) : (h => [h.ld[0]]);
-  const list = byName(countBy(base, keyOf).filter(o => kind !== 'm' || !q || o.k.includes(q)), key);
   const by = {}; for (const h of base) for (const k of keyOf(h)) { if (!k) continue; const c = cols.find(c => c.f(h)); if (c) ((by[k] ||= {})[c.k] = (by[k][c.k] || 0) + 1); }
+  const get = { k: o => o.k, n: o => o.n }; for (const c of cols) get[c.k] = o => (by[o.k] || {})[c.k] || 0;
+  const list = sortRows(countBy(base, keyOf).filter(o => kind !== 'm' || !q || o.k.includes(q)), key, get);
   const attr = kind === 'm' ? 'data-person' : 'data-leader';
-  return `<div class="scroll"><table><thead><tr>${nameTh(key, kind === 'm' ? '이름' : '대장')}${cntTh(key, '합계')}${cols.map(c => `<th class="n">${c.label}</th>`).join('')}</tr></thead><tbody>
+  return `<div class="scroll"><table><thead><tr>${sortTh(key, 'k', kind === 'm' ? '이름' : '대장', '', 'asc')}${sortTh(key, 'n', '합계', 'n')}${cols.map(c => sortTh(key, c.k, c.label, 'n')).join('')}</tr></thead><tbody>
   ${list.map(o => `<tr class="click" ${attr}="${esc(o.k)}"><td>${esc(o.k)}</td><td class="n"><b>${o.n}</b></td>${cols.map(c => `<td class="n">${by[o.k][c.k] || ''}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${cols.length + 2}" class="muted">해당 기록이 없어요</td></tr>`}</tbody></table></div>`;
 }
 function members() {
-  const hs = sel(); const q = st.q, isAll = st.yr === 'all';
-  const seg = `<div class="seg"><button data-mview="rank" aria-pressed="${st.mview === 'rank'}">순위</button><button data-mview="years" aria-pressed="${st.mview === 'years'}">${isAll ? '연도별' : '월별'}</button></div>`;
-  if (st.mview === 'years') {
-    return `<h2>${isAll ? '회원 연도별 참석 횟수' : esc(yrLabel()) + ' 회원 월별 참석 횟수'}</h2><p class="lead">${esc(TYPES.filter(t => st.types.has(t)).join('·'))} 산행 기준, 합계 순이에요. 이름 칸을 누르면 이름순으로 정렬돼요.</p>${typeChips()}
-    <div class="tools">${seg}<input type="search" id="q" placeholder="이름 검색" value="${esc(q)}"></div>${matrix('m')}`;
+  const hs = sel(); const q = st.q, v = viewOf(st.mview);
+  const seg = segBtns('data-mview', v);
+  const tchip = esc(TYPES.filter(t => st.types.has(t)).join('·'));
+  if (v !== 'rank') {
+    return `<h2>${esc(yrLabel())} 회원 ${v === 'years' ? '연도별' : '월별'} 참석</h2><p class="lead">${tchip} 산행 기준이에요. 표의 칸 제목을 누르면 정렬이 바뀌어요.</p>${typeChips()}
+    <div class="tools">${seg}<input type="search" id="q" placeholder="이름 검색" value="${esc(q)}"></div>${matrix('m', v)}`;
   }
-  const list = countBy(hs, h => h.p); let rank = 0, prev = -1;
-  list.forEach((o, i) => { if (o.n !== prev) { rank = i + 1; prev = o.n; } o.r = rank; });
-  const shown = byName(list.filter(o => !q || o.k.includes(q)), 'msort');
+  const list = countBy(hs, h => h.p);
   const ts = TYPES.filter(t => st.types.has(t));
-  return `<h2>${esc(yrLabel())} 참석 순위</h2><p class="lead">${fmt(list.length)}명이 참석했어요. 이름을 누르면 산행 기록과 다녀온 산을 볼 수 있어요. ※ 최다산행자 선정은 별도 기준 적용</p>${typeChips()}
+  const get = { k: o => o.k, n: o => o.n }; for (const t of ts) get['t' + t] = o => o.by[t] || 0;
+  const shown = sortRows(list.filter(o => !q || o.k.includes(q)), 'msort', get);
+  return `<h2>${esc(yrLabel())} 참석</h2><p class="lead">${fmt(list.length)}명이 참석했어요. 칸 제목을 누르면 정렬이 바뀌고, 이름을 누르면 산행 기록을 볼 수 있어요. ※ 최다산행자 선정은 별도 기준 적용</p>${typeChips()}
   <div class="tools">${seg}<input type="search" id="q" placeholder="이름 검색" value="${esc(q)}"></div>
-  <table><thead><tr>${cntTh('msort', '순위', 'rank')}${nameTh('msort', '이름')}${ts.map(t => `<th class="n">${t}</th>`).join('')}<th class="n">합계</th></tr></thead><tbody>
-  ${shown.map(o => `<tr class="click" data-person="${esc(o.k)}"><td class="rank">${o.r}</td><td>${esc(o.k)}</td>${ts.map(t => `<td class="n">${o.by[t] || ''}</td>`).join('')}<td class="n"><b>${o.n}</b></td></tr>`).join('') || '<tr><td colspan="6" class="muted">찾는 회원이 없어요</td></tr>'}</tbody></table>`;
+  <table><thead><tr>${sortTh('msort', 'k', '이름', '', 'asc')}${ts.map(t => sortTh('msort', 't' + t, t, 'n')).join('')}${sortTh('msort', 'n', '합계', 'n')}</tr></thead><tbody>
+  ${shown.map(o => `<tr class="click" data-person="${esc(o.k)}"><td>${esc(o.k)}</td>${ts.map(t => `<td class="n">${o.by[t] || ''}</td>`).join('')}<td class="n"><b>${o.n}</b></td></tr>`).join('') || '<tr><td colspan="5" class="muted">찾는 회원이 없어요</td></tr>'}</tbody></table>`;
 }
 
 function hikesView() {
@@ -603,35 +616,39 @@ function hikesView() {
   const hy = isAll ? +st.hyr : +st.yr;
   const q = st.q; const hs = sel().filter(h => !q || (h.m + h.c + h.ld.join() + h.p.join()).includes(q)).sort((a, b) => b.d.localeCompare(a.d) || b.id - a.id);
   const yc = `<div class="chips yrchips" role="group" aria-label="결산년도">${D.years.map(y => `<button class="chip" data-hyr="${y}" aria-pressed="${hy === y}">${y}년</button>`).join('')}</div>`;
-  const shown = hs.filter(h => h.yr === hy);
-  const list = hikeTable(shown, false);
+  const o = st.hsort || SORTS.hsort;
+  const shown = hs.filter(h => h.yr === hy); if (o.dir === 'asc') shown.reverse();
+  const list = hikeTable(shown, false, 'hsort');
   return `<h2>${hy}년 결산 산행 ${fmt(shown.length)}회</h2><p class="lead">${isAll ? '연도를 고르면 그해 산행이 나와요. ' : ''}산행을 누르면 참석자를 볼 수 있어요.</p>${isAll ? yc : ''}${typeChips()}
   <div class="tools"><input type="search" id="q" placeholder="산, 코스, 이름 검색" value="${esc(q)}"></div>
   <div id="hlist">${list}</div>`;
 }
 
 function leaders() {
-  const hs = sel(), isAll = st.yr === 'all', mat = st.lview === 'years' || st.lview === 'months';
-  const seg = `<div class="seg"><button data-lview="rank" aria-pressed="${!mat}">순위</button><button data-lview="years" aria-pressed="${mat}">${isAll ? '연도별' : '월별'}</button></div>`;
-  const head = `<h2>${mat ? (isAll ? '산행대장 연도별 리딩' : esc(yrLabel()) + ' 산행대장 월별 리딩') : esc(yrLabel()) + ' 산행대장'}</h2><p class="lead">이름을 누르면 그 대장의 산행을 볼 수 있어요. 대장 칸을 누르면 이름순으로 정렬돼요.</p>${typeChips()}<div class="tools">${seg}</div>`;
-  if (mat) return head + matrix('l');
-  const list = byName(countBy(hs, h => [h.ld[0]]), 'lsort'); const ts = TYPES.filter(t => st.types.has(t));
-  return head + `<table><thead><tr>${nameTh('lsort', '대장')}${ts.map(t => `<th class="n">${t}</th>`).join('')}${cntTh('lsort', '합계')}<th class="n hide-s">함께한 인원</th></tr></thead><tbody>
-  ${list.map(o => `<tr class="click" data-leader="${esc(o.k)}"><td>${esc(o.k)}</td>${ts.map(t => `<td class="n">${o.by[t] || ''}</td>`).join('')}<td class="n"><b>${o.n}</b></td><td class="n hide-s">${fmt(att(hs.filter(h => h.ld[0] === o.k)))}</td></tr>`).join('')}</tbody></table>`;
+  const hs = sel(), v = viewOf(st.lview);
+  const head = `<h2>${esc(yrLabel())} 산행대장${v === 'rank' ? '' : (v === 'years' ? ' 연도별 리딩' : ' 월별 리딩')}</h2><p class="lead">칸 제목을 누르면 정렬이 바뀌고, 이름을 누르면 그 대장의 산행을 볼 수 있어요.</p>${typeChips()}<div class="tools">${segBtns('data-lview', v)}</div>`;
+  if (v !== 'rank') return head + matrix('l', v);
+  const ts = TYPES.filter(t => st.types.has(t)); const raw = countBy(hs, h => [h.ld[0]]);
+  for (const o of raw) o.a = att(hs.filter(h => h.ld[0] === o.k));
+  const get = { k: o => o.k, n: o => o.n, a: o => o.a }; for (const t of ts) get['t' + t] = o => o.by[t] || 0;
+  const list = sortRows(raw, 'lsort', get);
+  return head + `<table><thead><tr>${sortTh('lsort', 'k', '대장', '', 'asc')}${ts.map(t => sortTh('lsort', 't' + t, t, 'n')).join('')}${sortTh('lsort', 'n', '합계', 'n')}${sortTh('lsort', 'a', '함께한 인원', 'n hide-s')}</tr></thead><tbody>
+  ${list.map(o => `<tr class="click" data-leader="${esc(o.k)}"><td>${esc(o.k)}</td>${ts.map(t => `<td class="n">${o.by[t] || ''}</td>`).join('')}<td class="n"><b>${o.n}</b></td><td class="n hide-s">${fmt(o.a)}</td></tr>`).join('')}</tbody></table>`;
 }
 
 function mountains() {
   const hs = sel(), q = st.q; const list = countBy(hs, h => [h.m]);
+  for (const o of list) o.a = att(hs.filter(h => h.m === o.k));
   const regions = countBy(hs, h => [h.rg || '미상']);
   const visited = new Set(D.hikes.map(h => h.m));
   const prog = Object.entries(LISTS).map(([k, label]) => { const all = Object.entries(D.mounts).filter(([, m]) => m.mk.includes(k)); return { label, tot: all.length, done: all.filter(([n]) => visited.has(n)).length }; }).filter(o => o.tot);
-  const shown = list.filter(o => !q || o.k.includes(q));
-  return `<h2>${esc(yrLabel())} · ${fmt(list.length)}개 산</h2><p class="lead">많이 간 산 순서예요. 산을 누르면 그 산의 산행 기록을 볼 수 있어요.</p>${typeChips()}
+  const shown = sortRows(list.filter(o => !q || o.k.includes(q)), 'tsort', { k: o => o.k, n: o => o.n, a: o => o.a, r: o => (D.mounts[o.k] || {}).rg || '힣' });
+  return `<h2>${esc(yrLabel())} · ${fmt(list.length)}개 산</h2><p class="lead">산행지·지역·횟수·인원 칸 제목을 누르면 정렬이 바뀌어요. 산을 누르면 그 산의 산행 기록을 볼 수 있어요.</p>${typeChips()}
   <div class="grid2"><section><h3>지역별 산행 수</h3>${bars(regions, regions[0]?.n)}</section>
   <section><h3>명산 목록 달성 <span class="muted sm">(전체 기간)</span></h3>${prog.length ? `<div class="rows">${prog.map(o => `<div class="row"><span>${esc(o.label)}</span><span class="t"><i style="width:${(o.done / o.tot * 100).toFixed(1)}%"></i></span><b>${o.done}/${o.tot}</b></div>`).join('')}</div>` : '<p class="muted">산정보 시트에 명산 표시가 없어요</p>'}</section></div>
   <div class="tools"><input type="search" id="q" placeholder="산 이름 검색" value="${esc(q)}"></div>
-  <table><thead><tr><th>산행지</th><th class="hide-s">지역</th><th class="n hide-s">높이</th><th class="n">횟수</th><th class="n">인원</th></tr></thead><tbody>
-  ${shown.map(o => { const m = D.mounts[o.k] || {}; return `<tr class="click" data-mount="${esc(o.k)}"><td>${esc(o.k)}${(m.mk || []).length ? ` <span class="tag">명산</span>` : ''}</td><td class="hide-s">${esc(m.rg || '')}</td><td class="n hide-s">${m.ht ? fmt(m.ht) + 'm' : ''}</td><td class="n"><b>${o.n}</b></td><td class="n">${fmt(att(hs.filter(h => h.m === o.k)))}</td></tr>`; }).join('')}</tbody></table>`;
+  <table><thead><tr>${sortTh('tsort', 'k', '산행지', '', 'asc')}${sortTh('tsort', 'r', '지역', '', 'asc')}<th class="n hide-s">높이</th>${sortTh('tsort', 'n', '횟수', 'n')}${sortTh('tsort', 'a', '인원', 'n')}</tr></thead><tbody>
+  ${shown.map(o => { const m = D.mounts[o.k] || {}; return `<tr class="click" data-mount="${esc(o.k)}"><td>${esc(o.k)}${(m.mk || []).length ? ` <span class="tag">명산</span>` : ''}</td><td style="white-space:nowrap">${esc(m.rg || '')}</td><td class="n hide-s">${m.ht ? fmt(m.ht) + 'm' : ''}</td><td class="n"><b>${o.n}</b></td><td class="n">${fmt(o.a)}</td></tr>`; }).join('')}</tbody></table>`;
 }
 
 function awards() {
@@ -758,8 +775,9 @@ document.addEventListener('click', e => {
   const hd = panel.querySelector('.phead'); panel.scrollTo({ top: Math.max(0, T.offsetTop - (hd ? hd.offsetHeight : 0) - 8), behavior: 'smooth' });
 });
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-sort],[data-sortreset]'); if (!t) return;
-  if (t.dataset.sort) { const k = t.dataset.sort; st[k] = st[k] === 'asc' ? 'desc' : 'asc'; } else st[t.dataset.sortreset] = null;
+  const t = e.target.closest('[data-sort]'); if (!t) return;
+  const k = t.dataset.sort, by = t.dataset.by, o = st[k] || SORTS[k];
+  st[k] = o.by === by ? { by, dir: o.dir === 'asc' ? 'desc' : 'asc' } : { by, dir: t.dataset.first || 'desc' };
   render();
 });
 document.addEventListener('click', e => { const b = e.target.closest('[data-hyr]'); if (!b) return; st.hyr = b.dataset.hyr; try { localStorage.setItem(YKEY + '-h', st.hyr); } catch (er) {} render(); });
