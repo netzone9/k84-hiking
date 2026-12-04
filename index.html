@@ -135,7 +135,7 @@ th.sortable{cursor:pointer;text-decoration:underline dotted;text-underline-offse
   <div class="bar">
     <svg class="mark" viewBox="0 0 28 28" aria-hidden="true"><path d="M1 24 L9 11 L13 16 L18 6 L27 24 Z" fill="var(--acc)"/><path d="M18 6 L21 12 L19 11 L17 13 L15.5 11.5 Z" fill="var(--bg)"/></svg>
     <h1>고대84 산악회</h1>
-    <select id="yr" aria-label="결산년도"></select>
+    <select id="yr" aria-label="연도"></select>
   </div>
   <nav class="tabs" id="tabs">
     <a href="#summary">요약</a><a href="#years">연도별</a><a href="#members">회원</a><a href="#hikes">산행</a><a href="#leaders">대장</a><a href="#mountains">산</a><button type="button" class="more" id="moreBtn" aria-haspopup="true" aria-expanded="false" aria-label="더보기: 명예의전당, 운영조직, 회칙">⋯</button>
@@ -397,13 +397,13 @@ function build() { D = (BOOKS.master || BOOKS.current) ? K84.merge(BOOKS.master,
 function fillYears() {
   const s = $('#yr'); if (!D) { s.innerHTML = '<option>파일 없음</option>'; s.disabled = true; return; }
   s.disabled = false;
-  s.innerHTML = '<option value="all">전체 기간</option>' + D.years.map(y => `<option value="${y}">${y}년 결산</option>`).join('');
+  s.innerHTML = '<option value="all">전체 기간</option>' + D.years.map(y => `<option value="${y}">${y}년</option>`).join('');
   if (st.yr === 'last' || (st.yr !== 'all' && !D.years.includes(+st.yr))) st.yr = String(D.years[0]);
   s.value = st.yr;
 }
 const inYr = h => st.yr === 'all' || h.yr === +st.yr;
 const sel = () => D.hikes.filter(h => inYr(h) && st.types.has(h.t));
-const yrLabel = () => st.yr === 'all' ? `${D.years.at(-1)}–${D.years[0]} 전체` : `${st.yr}년 결산`;
+const yrLabel = () => st.yr === 'all' ? `${D.years.at(-1)}–${D.years[0]}년` : `${st.yr}년`;
 const typeChips = () => `<div class="chips" role="group" aria-label="산행유형">${TYPES.map(t => `<button class="chip" data-type="${t}" aria-pressed="${st.types.has(t)}">${t}</button>`).join('')}</div>`;
 function countBy(hikes, keyFn) { const m = new Map(); for (const h of hikes) for (const k of keyFn(h)) { if (!k) continue; const o = m.get(k) || { k, n: 0, by: {} }; o.n++; o.by[h.t] = (o.by[h.t] || 0) + 1; m.set(k, o); } return [...m.values()].sort((a, b) => b.n - a.n || a.k.localeCompare(b.k, 'ko')); }
 const att = hs => hs.reduce((s, h) => s + h.p.length, 0);
@@ -450,8 +450,8 @@ function rulesView() {
 const srcOf = y => { const f = BOOKS.files || {}, cy = BOOKS.current && BOOKS.current.hikes.length ? Math.min(...BOOKS.current.hikes.map(h => h.yr)) : Infinity; return (y >= cy ? f.current : f.master)?.name || ''; };
 function yearsView() {
   const ys = D.years, ts = TYPES.filter(t => st.types.has(t));
-  return `<h2>결산년도별 산행기록</h2><p class="lead">결산기간은 전년 12월 ~ 당년 11월이에요. 연도를 누르면 그해 산행 목록이, 산행을 누르면 상세가 나와요.</p>${typeChips()}
-  <div class="scroll"><table><thead><tr><th>결산년도</th><th class="hide-s">기간</th><th class="n">산행</th>${ts.map(t => `<th class="n">${t}</th>`).join('')}<th class="n">연인원</th><th class="n">참여 회원</th><th class="hide-s">자료</th></tr></thead><tbody>
+  return `<h2>연도별 산행기록</h2><p class="lead">한 해는 전년 12월 ~ 당년 11월 기준이에요. 연도를 누르면 그해 산행 목록이, 산행을 누르면 상세가 나와요.</p>${typeChips()}
+  <div class="scroll"><table><thead><tr><th>연도</th><th class="hide-s">기간</th><th class="n">산행</th>${ts.map(t => `<th class="n">${t}</th>`).join('')}<th class="n">연인원</th><th class="n">참여 회원</th><th class="hide-s">자료</th></tr></thead><tbody>
   ${ys.map(y => { const hs = D.hikes.filter(h => h.yr === y && st.types.has(h.t)), a = att(hs);
     return `<tr class="click" data-year="${y}"><td><b>${y}년</b></td><td class="hide-s sm" style="white-space:nowrap">${y - 1}.12~${y}.11</td><td class="n"><b>${hs.length}</b></td>${ts.map(t => `<td class="n">${hs.filter(h => h.t === t).length || ''}</td>`).join('')}<td class="n">${fmt(a)}</td><td class="n">${new Set(hs.flatMap(h => h.p)).size}</td><td class="hide-s sm muted">${esc(srcOf(y))}</td></tr>`; }).join('')}</tbody></table></div>`;
 }
@@ -515,7 +515,7 @@ function summary() {
     <div class="kpi"><span>참여 회원</span><b>${fmt(ppl.size)}${d(ppl.size, ph && new Set(ph.flatMap(h => h.p)).size)}</b></div>
     <div class="kpi"><span>평균 인원</span><b>${hs.length ? fmt(a / hs.length) : 0}</b></div>
   </div>
-  ${prevY ? `<p class="muted sm">작은 숫자는 ${prevY}년 결산 대비 증감이에요.</p>` : ''}
+  ${prevY ? `<p class="muted sm">작은 숫자는 ${prevY}년 대비 증감이에요.</p>` : ''}
   <div class="grid2">
     <section><h3>참석 순위 <span class="muted sm">※ 최다산행자 선정은 별도 기준 적용</span></h3>${bars(top, top[0]?.n)}<p class="sm"><a href="#members">전체 순위 보기</a></p></section>
     <section><h3>최근 산행</h3>${hikeTable(recent, true)}</section>
@@ -603,7 +603,7 @@ function members() {
   const ts = TYPES.filter(t => st.types.has(t));
   const get = { k: o => o.k, n: o => o.n }; for (const t of ts) get['t' + t] = o => o.by[t] || 0;
   const shown = sortRows(list.filter(o => !q || o.k.includes(q)), 'msort', get);
-  return `<h2>${esc(yrLabel())} 참석</h2><p class="lead">${fmt(list.length)}명이 참석했어요. 칸 제목을 누르면 정렬이 바뀌고, 이름을 누르면 산행 기록을 볼 수 있어요. ※ 최다산행자 선정은 별도 기준 적용</p>${typeChips()}
+  return `<h2>${esc(yrLabel())} 회원 참석</h2><p class="lead">${fmt(list.length)}명이 참석했어요. 칸 제목을 누르면 정렬이 바뀌고, 이름을 누르면 산행 기록을 볼 수 있어요. ※ 최다산행자 선정은 별도 기준 적용</p>${typeChips()}
   <div class="tools">${seg}<input type="search" id="q" placeholder="이름 검색" value="${esc(q)}"></div>
   <table><thead><tr>${sortTh('msort', 'k', '이름', '', 'asc')}${ts.map(t => sortTh('msort', 't' + t, t, 'n')).join('')}${sortTh('msort', 'n', '합계', 'n')}</tr></thead><tbody>
   ${shown.map(o => `<tr class="click" data-person="${esc(o.k)}"><td>${esc(o.k)}</td>${ts.map(t => `<td class="n">${o.by[t] || ''}</td>`).join('')}<td class="n"><b>${o.n}</b></td></tr>`).join('') || '<tr><td colspan="5" class="muted">찾는 회원이 없어요</td></tr>'}</tbody></table>`;
@@ -619,7 +619,7 @@ function hikesView() {
   const o = st.hsort || SORTS.hsort;
   const shown = hs.filter(h => h.yr === hy); if (o.dir === 'asc') shown.reverse();
   const list = hikeTable(shown, false, 'hsort');
-  return `<h2>${hy}년 결산 산행 ${fmt(shown.length)}회</h2><p class="lead">${isAll ? '연도를 고르면 그해 산행이 나와요. ' : ''}산행을 누르면 참석자를 볼 수 있어요.</p>${isAll ? yc : ''}${typeChips()}
+  return `<h2>${hy}년 산행 ${fmt(shown.length)}회</h2><p class="lead">${isAll ? '연도를 고르면 그해 산행이 나와요. ' : ''}산행을 누르면 참석자를 볼 수 있어요.</p>${isAll ? yc : ''}${typeChips()}
   <div class="tools"><input type="search" id="q" placeholder="산, 코스, 이름 검색" value="${esc(q)}"></div>
   <div id="hlist">${list}</div>`;
 }
