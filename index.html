@@ -115,6 +115,12 @@ nav.tabs .more[aria-current=page],nav.tabs .more[aria-expanded=true]{background:
 .ppl button[aria-pressed=true]{border-color:var(--acc);color:var(--acc);font-weight:600}
 .pall{border:1px solid var(--line);background:var(--chip);border-radius:999px;padding:4px 12px;font-size:15px;cursor:pointer;margin-left:4px;vertical-align:middle}.pall[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
 th.sortable{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}th.sortable.on{color:var(--acc)}
+.nbar{display:block;margin:0 0 16px;padding:12px 14px;border-radius:12px;border:1px solid var(--acc);background:color-mix(in srgb,var(--acc) 8%,var(--bg));color:var(--ink);text-decoration:none}.nbar b{color:var(--acc);margin-right:6px}
+.note{padding:14px 0;border-bottom:1px solid var(--line)}.note h3{margin:0 0 2px}.note p{margin:6px 0}.note ul{margin:6px 0;padding-left:1.3em}.note a{color:var(--acc);overflow-wrap:anywhere}
+.ndot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-left:6px;vertical-align:middle}.ndot[hidden]{display:none}
+#moreBtn{position:relative}#moreBtn.hasdot::after{content:'';position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--acc)}
+.maprow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0;padding:10px 12px;background:var(--soft);border-radius:12px}.mapq{flex:1 1 100%;font-weight:600}.mapbtns{display:flex;gap:8px}
+.mapbtn{display:inline-flex;align-items:center;min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--chip);color:var(--ink)!important;text-decoration:none;font-size:15px;font-weight:600}
 .foot{margin-top:40px;color:var(--mute);font-size:13px;border-top:1px solid var(--line);padding-top:14px}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 @media(max-width:760px){
@@ -142,7 +148,7 @@ th.sortable{cursor:pointer;text-decoration:underline dotted;text-underline-offse
   </nav>
 </div></header>
 
-<div class="moremenu" id="moreMenu" hidden><a href="#awards">명예의전당</a><a href="#officers">운영조직</a><a href="#rules">회칙</a></div>
+<div class="moremenu" id="moreMenu" hidden><a href="#awards">명예의전당</a><a href="#officers">운영조직</a><a href="#rules">회칙</a><a href="#notice">알림장<i class="ndot" hidden></i></a></div>
 <main class="wrap" id="main"></main>
 
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="panel" id="panel"></div></div>
@@ -411,7 +417,45 @@ const typeTags = t => `<span class="tag ${esc(t)}">${esc(t)}</span>`;
 function bars(list, max, opt = {}) { return `<div class="rows">${list.map((o, i) => `<div class="row ${i < (opt.hi || 0) ? 'hi' : ''}"><span>${esc(o.k)}</span><span class="t"><i style="width:${max ? (o.n / max * 100).toFixed(1) : 0}%"></i></span><b>${fmt(o.n)}</b></div>`).join('')}</div>`; }
 
 /* ---------- 화면 ---------- */
-const VIEWS = { summary, years: yearsView, members, hikes: hikesView, leaders, mountains, awards, officers: officersView, rules: rulesView };
+const VIEWS = { summary, years: yearsView, members, hikes: hikesView, leaders, mountains, awards, officers: officersView, rules: rulesView, notice: noticeView };
+/* ---------- 알림장: 저장소의 notice.txt를 열 때마다 읽어요 (GitHub에서 바로 고치면 반영) ---------- */
+let NOTICE = null; const NKEY = 'k84-notice-seen';
+function parseNotice(txt) {
+  const out = []; let cur = null;
+  for (const line of txt.replace(/\r/g, '').replace(/<!--[\s\S]*?-->/g, '').split('\n')) {
+    const m = /^##\s+(.*)$/.exec(line);
+    if (m) { const t = m[1].trim(), d = (/^(\d{4}[-.]\d{1,2}[-.]\d{1,2})\s*/.exec(t) || [])[1] || ''; cur = { date: d.replace(/\./g, '-'), title: t.slice(d.length).trim() || t, body: [] }; out.push(cur); continue; }
+    if (cur) cur.body.push(line); else if (line.trim() && !/^#\s/.test(line)) { cur = { date: '', title: '', body: [line] }; out.push(cur); }
+  }
+  return out.filter(n => n.title || n.body.join('').trim());
+}
+function mdLite(lines) {
+  /* 빈 줄로 문단 나눔, '- '로 시작하면 목록, **굵게**, https:// 주소는 링크 */
+  const inline = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(https:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+  /* '지도: 장소' 줄은 따로 떼어 네이버지도·카카오맵 버튼으로 */
+  const MAP = /^\s*(?:지도|장소)\s*[:：]\s*(.+?)\s*$/;
+  const blocks = lines.map(l => MAP.test(l) ? '\n' + l + '\n' : l).join('\n').trim().split(/\n\s*\n/).map(b => b.trim()).filter(Boolean);
+  const mapRow = q => { const e = encodeURIComponent(q); return `<div class="maprow"><span class="mapq">📍 ${esc(q)}</span><span class="mapbtns"><a class="mapbtn" href="https://map.naver.com/p/search/${e}" target="_blank" rel="noopener">네이버지도</a><a class="mapbtn" href="https://map.kakao.com/link/search/${e}" target="_blank" rel="noopener">카카오맵</a></span></div>`; };
+  return blocks.map(b => { const ls = b.split('\n'); if (ls.length === 1 && MAP.test(ls[0])) return mapRow(MAP.exec(ls[0])[1]); return ls.every(l => /^\s*[-*]\s/.test(l)) ? `<ul>${ls.map(l => `<li>${inline(l.replace(/^\s*[-*]\s/, ''))}</li>`).join('')}</ul>` : `<p>${ls.map(inline).join('<br>')}</p>`; }).join('');
+}
+const noticeKey = n => n ? n.date + '|' + n.title : '';
+function noticeSeen() { try { return localStorage.getItem(NKEY) || ''; } catch (e) { return ''; } }
+function noticeNew() { return NOTICE && NOTICE.length && noticeKey(NOTICE[0]) !== noticeSeen(); }
+function noticeDot() { const on = !!noticeNew(); document.querySelectorAll('.ndot').forEach(d => d.hidden = !on); $('#moreBtn').classList.toggle('hasdot', on); }
+function noticeBanner() {
+  if (!noticeNew()) return ''; const n = NOTICE[0];
+  return `<a class="nbar" href="#notice"><b>새 알림</b> ${esc(n.title || '알림장을 확인해 주세요')}${n.date ? ` <span class="muted sm">${esc(n.date)}</span>` : ''}</a>`;
+}
+function noticeView() {
+  if (NOTICE === null) return '<h2>알림장</h2><p class="muted">불러오는 중이에요…</p>';
+  if (NOTICE && NOTICE.length) { try { localStorage.setItem(NKEY, noticeKey(NOTICE[0])); } catch (e) {} setTimeout(noticeDot, 0); }
+  if (!NOTICE || !NOTICE.length) return '<h2>알림장</h2><p class="muted">아직 알림이 없어요.</p>';
+  return `<h2>알림장</h2>${NOTICE.map(n => `<article class="note">${n.title ? `<h3>${esc(n.title)}</h3>` : ''}${n.date ? `<p class="muted sm">${esc(n.date)}</p>` : ''}${mdLite(n.body)}</article>`).join('')}`;
+}
+fetch('notice.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : '').catch(() => '').then(t => {
+  NOTICE = t ? parseNotice(t).sort((a, b) => (b.date || '').localeCompare(a.date || '')) : [];
+  noticeDot(); const v = location.hash.slice(1) || 'summary'; if (v === 'summary' || v === 'notice') render();
+});
 /* 임원: 결산 엑셀의 '임원진' 시트(data.js에 내장) */
 function officersView() {
   const O = window.K84_DATA && window.K84_DATA.officers;
@@ -466,10 +510,10 @@ function yearDetail(y) {
 function render() {
   const v = (location.hash.slice(1) || 'summary'); const view = VIEWS[v] ? v : 'summary';
   document.querySelectorAll('#tabs a, #moreMenu a').forEach(a => a.setAttribute('aria-current', a.getAttribute('href') === '#' + view ? 'page' : 'false'));
-  $('#moreBtn').setAttribute('aria-current', ['awards', 'officers', 'rules'].includes(view) ? 'page' : 'false');
-  if (!D && view !== 'rules' && view !== 'officers') { $('#main').innerHTML = loader(true); bindLoader(); return; }
+  $('#moreBtn').setAttribute('aria-current', ['awards', 'officers', 'rules', 'notice'].includes(view) ? 'page' : 'false');
+  if (!D && view !== 'rules' && view !== 'officers' && view !== 'notice') { $('#main').innerHTML = loader(true); bindLoader(); return; }
   const w = yearCheck();
-  $('#main').innerHTML = (w ? `<div class="warn" role="alert"><b>확인해 주세요</b> ${esc(w)}</div>` : '') + VIEWS[view]() + foot();
+  $('#main').innerHTML = (w ? `<div class="warn" role="alert"><b>확인해 주세요</b> ${esc(w)}</div>` : '') + (view === 'summary' ? noticeBanner() : '') + VIEWS[view]() + foot();
   if (view === 'summary') drawRidge();
 }
 /* 마스터(전년도)와 결산(당해년도)이 1년 차이인지 확인 */
