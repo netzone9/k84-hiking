@@ -682,17 +682,20 @@ function leaders() {
 
 function mountains() {
   const hs = sel(), q = st.q; const list = countBy(hs, h => [h.m]);
-  for (const o of list) o.a = att(hs.filter(h => h.m === o.k));
+  /* 검색은 산행 탭처럼 산 이름·코스·대장·참석자 이름으로. 횟수·인원은 검색에 맞는 산행만 세요 */
+  const hq = q ? hs.filter(h => (h.m + h.c + h.ld.join() + h.p.join()).includes(q)) : hs;
+  const found = q ? countBy(hq, h => [h.m]) : list;
+  for (const o of found) o.a = att(hq.filter(h => h.m === o.k));
   const regions = countBy(hs, h => [h.rg || '미상']);
   const visited = new Set(D.hikes.map(h => h.m));
   const prog = Object.entries(LISTS).map(([k, label]) => { const all = Object.entries(D.mounts).filter(([, m]) => m.mk.includes(k)); return { label, tot: all.length, done: all.filter(([n]) => visited.has(n)).length }; }).filter(o => o.tot);
-  const shown = sortRows(list.filter(o => !q || o.k.includes(q)), 'tsort', { k: o => o.k, n: o => o.n, a: o => o.a, r: o => (D.mounts[o.k] || {}).rg || '힣' });
+  const shown = sortRows(found, 'tsort', { k: o => o.k, n: o => o.n, a: o => o.a, r: o => (D.mounts[o.k] || {}).rg || '힣' });
   return `<h2>${esc(yrLabel())} · ${fmt(list.length)}개 산</h2><p class="lead">산행지·지역·횟수·인원 칸 제목을 누르면 정렬이 바뀌어요. 산을 누르면 그 산의 산행 기록을 볼 수 있어요.</p>${typeChips()}
   <div class="grid2"><section><h3>지역별 산행 수</h3>${bars(regions, regions[0]?.n)}</section>
   <section><h3>명산 목록 달성 <span class="muted sm">(전체 기간)</span></h3>${prog.length ? `<div class="rows">${prog.map(o => `<div class="row"><span>${esc(o.label)}</span><span class="t"><i style="width:${(o.done / o.tot * 100).toFixed(1)}%"></i></span><b>${o.done}/${o.tot}</b></div>`).join('')}</div>` : '<p class="muted">산정보 시트에 명산 표시가 없어요</p>'}</section></div>
-  <div class="tools"><input type="search" id="q" placeholder="산 이름 검색" value="${esc(q)}"></div>
+  <div class="tools"><input type="search" id="q" placeholder="산, 코스, 이름 검색" value="${esc(q)}"></div>
   <table><thead><tr>${sortTh('tsort', 'k', '산행지', '', 'asc')}${sortTh('tsort', 'r', '지역', '', 'asc')}<th class="n hide-s">높이</th>${sortTh('tsort', 'n', '횟수', 'n')}${sortTh('tsort', 'a', '인원', 'n')}</tr></thead><tbody>
-  ${shown.map(o => { const m = D.mounts[o.k] || {}; return `<tr class="click" data-mount="${esc(o.k)}"><td>${esc(o.k)}${(m.mk || []).length ? ` <span class="tag">명산</span>` : ''}</td><td style="white-space:nowrap">${esc(m.rg || '')}</td><td class="n hide-s">${m.ht ? fmt(m.ht) + 'm' : ''}</td><td class="n"><b>${o.n}</b></td><td class="n">${fmt(o.a)}</td></tr>`; }).join('')}</tbody></table>`;
+  ${shown.map(o => { const m = D.mounts[o.k] || {}; return `<tr class="click" data-mount="${esc(o.k)}" data-mq="${esc(q)}"><td>${esc(o.k)}${(m.mk || []).length ? ` <span class="tag">명산</span>` : ''}</td><td style="white-space:nowrap">${esc(m.rg || '')}</td><td class="n hide-s">${m.ht ? fmt(m.ht) + 'm' : ''}</td><td class="n"><b>${o.n}</b></td><td class="n">${fmt(o.a)}</td></tr>`; }).join('')}</tbody></table>`;
 }
 
 function awards() {
@@ -755,10 +758,10 @@ function hike(no) {
   ${h.c ? `<h3>코스</h3><p style="white-space:pre-line">${esc(h.c)}</p>` : ''}${h.g ? `<p class="muted">${esc(h.g)}</p>` : ''}
   <h3>참석자 ${h.p.length}명</h3><div class="ppl">${h.p.map(p => `<button data-person="${esc(p)}">${esc(p)}</button>`).join('')}</div>`;
 }
-function mount(n) {
-  /* 산 상세도 위에서 고른 결산년도·산행유형 조건을 그대로 따라요 */
-  const all = sel().filter(h => h.m === n); const m = D.mounts[n] || {};
-  const cond = `${esc(yrLabel())} · ${esc(TYPES.filter(t => st.types.has(t)).join('·'))}`;
+function mount(n, q) {
+  /* 산 상세도 위에서 고른 연도·산행유형 조건을 따라요. 산 화면에서 검색해서 들어오면 검색어도 함께 적용 */
+  const all = sel().filter(h => h.m === n && (!q || (h.m + h.c + h.ld.join() + h.p.join()).includes(q))); const m = D.mounts[n] || {};
+  const cond = `${esc(yrLabel())} · ${esc(TYPES.filter(t => st.types.has(t)).join('·'))}${q ? ` · ‘${esc(q)}’ 검색` : ''}`;
   return `<div class="phead"><div><h2>${esc(n)}</h2><p class="lead">${esc([m.rg, m.addr, m.ht ? fmt(m.ht) + 'm' : ''].filter(Boolean).join(' · '))}</p></div>${close}</div>
   ${(m.mk || []).length ? `<p>${m.mk.map(k => `<span class="tag">${esc(LISTS[k] || k)}</span>`).join('')}</p>` : ''}
   <div class="mini"><div><span>산행</span><b>${all.length}회</b></div><div><span>연인원</span><b>${fmt(att(all))}명</b></div><div><span>마지막 산행</span><b style="font-size:16px">${esc(all.at(-1)?.d || '-')}</b></div></div>
@@ -839,7 +842,7 @@ document.addEventListener('click', e => {
   if (ds.lview) { st.lview = ds.lview; return render(); }
   if (ds.person) return openSheet(person(ds.person));
   if (ds.hike) return openSheet(hike(ds.hike));
-  if (ds.mount) return openSheet(mount(ds.mount));
+  if (ds.mount) return openSheet(mount(ds.mount, ds.mq));
   if (ds.leader) return openSheet(leader(ds.leader));
 });
 /* 검색: 입력칸은 그대로 두고 결과만 바꿔서 한글 조합이 끊기지 않게 */
