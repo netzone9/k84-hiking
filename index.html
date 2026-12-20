@@ -755,7 +755,7 @@ function hike(no) {
   const h = D.hikes.find(x => x.id === +no); if (!h) return '';
   return `<div class="phead"><div><h2>${esc(h.m)}</h2><p class="lead">${esc(h.d)}${multi(h) ? ' ~ ' + esc(h.d2) + ' (' + esc(nights(h)) + ')' : ''} · ${typeTags(h.t)}</p></div>${close}</div>
   <div class="mini"><div><span>참석</span><b>${h.p.length}명</b></div><div><span>대장</span><b style="font-size:16px">${esc(h.ld.join(', ') || '-')}</b></div><div><span>높이</span><b>${h.ht ? fmt(h.ht) + 'm' : '-'}</b></div><div><span>거리·시간</span><b>${fmt(h.km)}km · ${fmt(h.hr)}h</b></div></div>
-  ${h.c ? `<h3>코스</h3><p style="white-space:pre-line">${esc(h.c)}</p>` : ''}${h.g ? `<p class="muted">${esc(h.g)}</p>` : ''}
+  ${h.c ? `<h3>코스</h3><p style="white-space:pre-line">${esc(h.c)}</p>` : ''}${h.g ? `<h3>개요</h3><p class="muted" style="white-space:pre-line">${esc(h.g)}</p>` : ''}
   <h3>참석자 ${h.p.length}명</h3><div class="ppl">${h.p.map(p => `<button data-person="${esc(p)}">${esc(p)}</button>`).join('')}</div>`;
 }
 function mount(n, q) {
